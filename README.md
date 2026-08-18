@@ -402,7 +402,7 @@ The current `Skill_Gap_Score` provides an overall measure rather than a **domain
 ## Required Analysis
 
 **1. What is the entity in your Feast implementation?**
-`student`, keyed by `student_id` (the `Student_ID` field from the raw
+-`student`, keyed by `student_id` (the `Student_ID` field from the raw
 dataset, e.g. `CSE000001`).
 
 **2. List the features stored in your FeatureView.**
