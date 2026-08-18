@@ -401,93 +401,84 @@ The current `Skill_Gap_Score` provides an overall measure rather than a **domain
 
 ## Required Analysis
 
-**1. What is the entity in your Feast implementation?**
--`student`, keyed by `student_id` (the `Student_ID` field from the raw
-dataset, e.g. `CSE000001`).
 
-**2. List the features stored in your FeatureView.**
-`Programming_Languages_Score`, `Web_Dev_Score`, `DSA_Core_Score`,
-`AI_ML_Score`, `Cloud_DevOps_Score`, `Databases_Score`,
-`Tools_Practices_Score`, `Core_CS_Security_Score`, `Soft_Skills_Score`,
-`Technical_Skill_Score`, `Soft_Skill_Score`, `Overall_Skill_Coverage`,
-`Skill_Gap_Score`, `Practical_Exposure_Score`, `HackerRank_Badge_Score`,
-`Academic_Performance_Score`, `CGPA`, `Backlogs`,
-`LeetCode_Problems_Solved`, `Resume_Score`, `Placement_Readiness_Score`,
-`Employability_Index`, `Preferred_Domain`, `Placement_Status`,
-`Skill_Gap_Level` (24 features total, see the Feature Engineering table
-above for what each one means).
+### 1. What is the entity in your Feast implementation?
 
-**3. Explain how one feature was calculated.**
-`Skill_Gap_Score` is calculated as `100 − Overall_Skill_Coverage`, where
-`Overall_Skill_Coverage` is the mean of all 65 individual skill ratings
-after each raw column is independently min-max normalised to a 0–100
-scale (needed because some raw ratings are on a 1–10 scale and others on
-a 40–100 scale). See the worked example above for student `CSE000003`.
+The entity is **`student`**, keyed by **`student_id`**, which corresponds to the `Student_ID` field from the raw dataset (e.g., `CSE000001`).
 
-**4. What is the difference between your original dataset and the feature
-dataset?**
-The original dataset has 121 raw columns including 65 skill ratings on two
-different scales plus many auxiliary academic/interview columns. The
-feature dataset condenses this to 27 columns: 9 category rollups, 4
-composite scores, an academic rollup, activity/badge rollups, and the
-Feast keys — all on a consistent 0–100 scale and ready for both training
-and low-latency serving. See the full comparison above.
+### 2. What features are stored in your FeatureView?
 
-**5. What is the purpose of the offline store?**
-The offline store (Feast's `FileSource`, here a parquet file) holds the
-full historical feature data used for generating point-in-time-correct
-training datasets via `get_historical_features()`. It favours completeness
-and correctness over latency — appropriate for batch training.
+The FeatureView contains **24 features**, including:
 
-**6. What is the purpose of the online store?**
-The online store (SQLite here) holds only the *latest* feature value per
-entity, indexed for fast key-based lookups, so a live inference service can
-call `get_online_features()` for a single `student_id` and get a response
-in milliseconds — the same feature values, just optimized for serving
-rather than for large-scale historical joins.
+- `Programming_Languages_Score`
+- `Web_Dev_Score`
+- `DSA_Core_Score`
+- `AI_ML_Score`
+- `Cloud_DevOps_Score`
+- `Databases_Score`
+- `Tools_Practices_Score`
+- `Core_CS_Security_Score`
+- `Soft_Skills_Score`
+- `Technical_Skill_Score`
+- `Soft_Skill_Score`
+- `Overall_Skill_Coverage`
+- `Skill_Gap_Score`
+- `Practical_Exposure_Score`
+- `HackerRank_Badge_Score`
+- `Academic_Performance_Score`
+- `CGPA`
+- `Backlogs`
+- `LeetCode_Problems_Solved`
+- `Resume_Score`
+- `Placement_Readiness_Score`
+- `Employability_Index`
+- `Preferred_Domain`
+- `Placement_Status`
+- `Skill_Gap_Level`
 
-**7. What is the purpose of `feast apply`?**
-`feast apply` reads the Python feature definitions (entities, data sources,
-FeatureViews), validates them, and registers them in Feast's registry
-(`registry.db`), while also provisioning the corresponding tables in the
-online store. It is how Feast becomes "aware" of what features exist and
-how to serve them — nothing is retrievable until it's been applied.
+### 3. How is `Skill_Gap_Score` calculated?
 
-**8. What does materialization do?**
-`store.materialize(start_date, end_date)` reads feature values from the
-offline source (the parquet file) for the given time range and writes the
-most recent value per entity into the online store. It is the step that
-moves data from "available for batch training" to "available for
-low-latency serving."
+`Skill_Gap_Score` is calculated as:
 
-**9. What is the advantage of retrieving features through Feast instead of
-manually calculating them separately during training and prediction?**
-Feast guarantees the *same* feature definitions and values are used at both
-training and inference time (avoiding training-serving skew), centralises
-feature engineering so it isn't duplicated/re-implemented differently in
-each pipeline, provides point-in-time-correct joins for historical data
-automatically, and gives inference services a fast, simple key-based
-lookup API instead of needing to recompute 65 raw skill ratings on the fly.
+**Skill_Gap_Score = 100 − Overall_Skill_Coverage**
 
-**10. State two limitations of your current dataset.**
-- The skill ratings appear to be largely self-reported/synthetically
-  generated rather than derived from independently verified assessments
-  (e.g. actual test scores per skill), so they may not fully reflect real
-  proficiency.
-- The `Skill_Gap_Level` target is heavily imbalanced (74% High, 24%
-  Medium, only 1.3% Low), which makes it hard for any model — including
-  this one — to learn the `Low` class reliably (see its 0.23 precision).
+The `Overall_Skill_Coverage` is calculated by taking the mean of the 65 individual skill ratings after normalizing each raw skill column to a **0–100 scale**.
 
-**11. State two ways your feature store could be improved when more
-curriculum and industry evidence becomes available.**
-- Add **time-varying** features (e.g. skill ratings per semester instead of
-  one snapshot), which would let the offline store's point-in-time joins
-  actually matter — right now every row shares one `event_timestamp`, so
-  Feast's temporal correctness guarantees are underused.
-- Enrich `Preferred_Domain` alignment with **industry job-posting data**
-  (e.g. real-time in-demand-skill frequencies scraped from job boards) as
-  a new FeatureView, then compute a domain-specific gap score instead of
-  one generic `Skill_Gap_Score` per student.
+### 4. What is the difference between the original dataset and the feature dataset?
+
+The original dataset contains **121 raw columns**, including skill ratings, academic information, and other student-related attributes.
+
+The feature dataset contains **engineered features** that summarize the raw information into meaningful scores. These features are normalized and prepared for **ML training and real-time serving through Feast**.
+
+### 5. What is the purpose of the offline store?
+
+The offline store, implemented using a **Feast FileSource with Parquet**, stores historical feature data. It is mainly used to generate **point-in-time-correct training datasets** using `get_historical_features()`.
+
+### 6. What is the purpose of the online store?
+
+The online store, implemented using **SQLite**, stores the latest feature values for each student. It enables **fast feature retrieval** using `get_online_features()` during real-time prediction.
+
+### 7. What is the purpose of `feast apply`?
+
+`feast apply` reads the Feast feature definitions, validates them, and registers the entities, data sources, and FeatureViews in the Feast registry. It also prepares the online store for feature serving.
+
+### 8. What does materialization do?
+
+Materialization transfers feature values from the **offline store to the online store** for a specified time range. This makes the latest feature values available for **low-latency online inference**.
+
+### 9. What is the advantage of using Feast instead of calculating features separately?
+
+Feast helps maintain **consistent feature definitions** between training and prediction. It reduces training-serving skew, avoids duplicate feature engineering, supports point-in-time-correct historical retrieval, and provides fast feature retrieval for inference.
+
+### 10. What are two limitations of the current dataset?
+
+- Skill ratings may be **self-reported or synthetically generated**, so they may not perfectly represent independently verified proficiency.
+- The target variable is **highly imbalanced**, with approximately 74% High, 24% Medium, and only 1.3% Low skill-gap samples.
+
+### 11. How can the feature store be improved in the future?
+
+- Add **time-varying features**, such as semester-wise skill ratings, to track student progress over time.
+- Incorporate **industry job-posting data** to identify changing in-demand skills and create domain-specific skill-gap scores.
 
 ---
 
