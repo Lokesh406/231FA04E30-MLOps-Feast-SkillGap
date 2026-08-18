@@ -8,6 +8,7 @@
 - **Register Number:** 231FA04E30
 - **Section:** SEC-15
 - **Subject:** MLOps
+- **Faculty:** Mr.Chavva Ravi Kishore Reddy
 
 
 
@@ -27,6 +28,18 @@ so that the same feature values can be reused consistently for both model
 training (historical/offline retrieval) and real-time inference (online
 retrieval) — rather than being recomputed ad hoc each time.
 
+## Key Objectives
+
+The main objectives of this project are:
+
+- Identify and quantify the curriculum–industry skill gap for individual students.
+- Convert academic, technical, practical, and soft-skill data into meaningful ML features.
+- Normalize skill ratings from different scales before aggregation.
+- Use Feast as a centralized feature store for consistent feature management.
+- Generate point-in-time-correct historical features for model training.
+- Enable low-latency online feature retrieval for real-time predictions.
+- Predict the overall skill gap as **Low, Medium, or High**.
+- Provide interpretable skill-level insights to identify areas that need improvement.
 
 
 ## Dataset
@@ -95,6 +108,30 @@ happened to use the larger range.
 | `Preferred_Domain`, `Placement_Status` | Carried through as categorical context |
 | `Skill_Gap_Level` | Target label |
 
+## Skill Gap Calculation
+
+The project introduces Overall_Skill_Coverage and Skill_Gap_Score to provide a more direct representation of the student's skill coverage.
+
+The calculation is:
+
+Overall_Skill_Coverage
+        = Mean of all normalized skill ratings
+
+Skill_Gap_Score
+        = 100 - Overall_Skill_Coverage
+
+For example, if a student has:
+
+Overall_Skill_Coverage = 17.71
+
+then:
+
+Skill_Gap_Score = 100 - 17.71
+                = 82.29
+
+A higher Skill Gap Score indicates that a larger portion of the overall skill checklist remains uncovered.
+
+
 ### Worked example: how `Skill_Gap_Score` is calculated
 
 For student `CSE000003`:
@@ -154,6 +191,29 @@ Historical Features            Materialization
 ```
 
 
+## Why Feast is Used
+
+Without a feature store, the same feature-engineering logic may need to be implemented separately in the training and prediction pipelines. This can result in different feature values being generated at different stages.
+
+Feast provides a centralized feature definition that can be reused for both historical training and online inference.
+
+In this project:
+
+Raw Student Data
+       ↓
+Feature Engineering
+       ↓
+Feast Offline Store
+       ↓
+Historical Retrieval → Model Training
+       ↓
+Materialization
+       ↓
+Feast Online Store
+       ↓
+Online Retrieval → Prediction
+
+This architecture helps reduce training-serving skew and provides a consistent way to manage ML features.
 
 ## Implementation
 
@@ -272,7 +332,72 @@ Predicted Skill_Gap_Level: High   (P(High) = 0.65, P(Medium) = 0.35)
 
 This matches the student's actual recorded `Skill_Gap_Level` of `High`.
 
----
+
+## Model Evaluation
+
+The model is evaluated using a held-out test set containing 10,000 students.
+
+Current results:
+
+Metric	Value
+Accuracy	0.80
+Macro F1	0.61
+
+Class-wise performance:
+
+Class	Precision	Recall	F1
+High	0.91	0.85	0.88
+Medium	0.58	0.67	0.62
+Low	0.23	0.55	0.33
+
+Because the Low class represents only approximately 1.3% of the dataset, its precision and F1 score are substantially lower than those of the majority class. Therefore, accuracy alone should not be used to judge the quality of the model.
+
+
+## Example Prediction
+
+For student CSE000003, the online feature store provides:
+
+Skill_Gap_Score:        82.29
+Overall_Skill_Coverage: 17.71
+Predicted Skill Gap:    High
+P(High):                0.65
+P(Medium):              0.35
+
+The prediction is generated using features retrieved directly from the Feast online store rather than recalculating the features separately during inference.
+
+
+## Limitations
+
+### Imbalanced Target Variable
+The **Low skill-gap** class represents only about **1.3%** of the dataset, making it difficult for the model to learn this class reliably.
+
+### Single-Snapshot Data
+The dataset represents a **cohort snapshot** rather than repeated student observations across multiple semesters.
+
+### Skill-Rating Reliability
+Skill ratings may not perfectly represent **independently verified proficiency**.
+
+### Limited Industry Alignment
+The current implementation does not yet continuously incorporate **changing real-world job-market requirements**.
+
+### Generalized Skill Gap
+The current `Skill_Gap_Score` provides an overall measure rather than a **domain-specific gap** for roles such as Data Scientist, Cloud Engineer, or Software Developer.
+
+
+## Future Enhancements
+
+## Future versions of the project can extend the current feature store architecture by:
+
+- Add semester-wise student skill observations.
+- Incorporate real-time industry job-posting data.
+- Create domain-specific skill-gap scores.
+- Add role-specific recommendations for students.
+- Track skill improvement across multiple semesters.
+- Implement more robust class-imbalance handling techniques.
+- Compare multiple ML algorithms and tune their hyperparameters.
+- Add model monitoring and feature-drift detection.
+- Create an interactive dashboard for students and academic administrators.
+- Provide personalized recommendations for improving weak skill categories.
 
 ## Required Analysis
 
@@ -398,3 +523,10 @@ curriculum and industry evidence becomes available.**
     ├── skill_gap_model.joblib
     └── label_encoder.joblib
 ```
+## Conclusion
+
+This project demonstrates how a Feature Store can connect feature engineering, historical model training, and real-time machine learning inference into a single reproducible workflow.
+
+The combination of skill normalization, feature engineering, Feast offline/online retrieval, and Random Forest classification provides a practical foundation for analyzing curriculum-industry skill gaps.
+
+The system is designed not only to predict a student's overall skill-gap level, but also to organize the underlying skill information into reusable features that can support future recommendation, monitoring, and student-development applications.
